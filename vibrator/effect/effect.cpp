@@ -35,8 +35,8 @@
 #define LOG_TAG "libqtivibratoreffect.xiaomi"
 
 #include <android-base/logging.h>
-#include <filesystem>
 #include <fstream>
+#include <sys/stat.h>
 #include <iostream>
 #include <unordered_map>
 #include <vector>
@@ -52,7 +52,7 @@ std::unordered_map<uint32_t, effect_stream> sEffectStreams;
 std::unordered_map<uint32_t, std::vector<int8_t>> sEffectFifoData;
 
 std::unique_ptr<effect_stream> readEffectStreamFromFile(uint32_t uniqueEffectId) {
-    std::filesystem::path filePath;
+    std::string filePath;
 
     uint32_t effectId = uniqueEffectId & ~kPrimitiveMask;
 
@@ -70,7 +70,12 @@ std::unique_ptr<effect_stream> readEffectStreamFromFile(uint32_t uniqueEffectId)
         return nullptr;
     }
 
-    std::uint32_t fileSize = std::filesystem::file_size(filePath);
+    struct stat st;
+    if (stat(filePath.c_str(), &st) != 0) {
+        LOG(ERROR) << "Failed to stat " << filePath << " for effect " << effectId;
+        return nullptr;
+    }
+    std::uint32_t fileSize = static_cast<std::uint32_t>(st.st_size);
 
     std::vector<int8_t> fifoData(fileSize);
     data.read(reinterpret_cast<char*>(fifoData.data()), fileSize);
